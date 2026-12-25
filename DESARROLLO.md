@@ -18,14 +18,15 @@
 ## 2. Etapa actual
 **Etapa 1 — Búsqueda, sinónimos y definiciones**
 - Objetivo: validar la fuente y tener una versión que funcione.
-- En curso: falta la prueba del usuario con datos reales en la web publicada.
+- En curso: Claude la probó publicada con datos reales («alegre», «contento», «corriendo»); falta la prueba del usuario.
 
 ## 3. Pendientes (en orden: el primero es la próxima tarea)
 1. Prueba del usuario (v0.0.1) — listo cuando: busca palabras reales, prueba un sinónimo en una frase y ve definiciones desde el celular.
-2. Etapa 2, contexto avanzado: elegir tono (formal, coloquial, técnico, uso argentino) y ordenar los significados según la frase, sin IA.
-3. Etapa 2, palabras sin sinónimos en la RAE: sumar una fuente abierta, siempre marcada como «no RAE».
-4. Etapa 2: favoritos, historial e instalación (PWA con `plantilla/sw.js`).
-5. Sumar la app a Mi Panel (planilla «Accesos») y a `mapa-apps.md` del repo home.
+2. Frase: conservar el reemplazo ya puesto al tocar otra palabra (hoy vuelve a la original) — listo cuando: se pueden cambiar dos palabras de la misma frase y copiarla con las dos.
+3. Etapa 2, contexto avanzado: elegir tono (formal, coloquial, técnico, uso argentino) y ordenar los significados según la frase, sin IA.
+4. Etapa 2, palabras sin sinónimos en la RAE: sumar una fuente abierta, siempre marcada como «no RAE».
+5. Etapa 2: favoritos, historial e instalación (PWA con `plantilla/sw.js`).
+6. Sumar la app a Mi Panel (planilla «Accesos») y a `mapa-apps.md` del repo home.
 
 ## 4. Decisiones vigentes
 - 2026-12-25 Se hace en dos etapas; contexto por reglas y marcas del diccionario, sin IA.
