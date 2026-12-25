@@ -3,10 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="v0.0.1">
+<meta name="app-version" content="v0.0.2">
 <meta name="description" content="Buscá sinónimos y reemplazos de una palabra, probalos en tu frase y consultá su definición de la RAE.">
 <meta name="color-scheme" content="light dark">
 <title>Sinónimos</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-apple-180.png">
+<meta name="theme-color" content="#f3f5f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1420" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314213d'/%3E%3Crect x='10' y='34' width='44' height='14' fill='%23ffe45c'/%3E%3Ctext x='32' y='46' font-family='Georgia,serif' font-size='38' font-weight='700' text-anchor='middle' fill='%23fff' stroke='%2314213d' stroke-width='1'%3ES%3C/text%3E%3C/svg%3E">
 <style>
 :root{
@@ -253,7 +257,8 @@ function pintaRes(d, w){
 }
 function inicio(){
   actual = null; turno++;
-  $("res").innerHTML = `<div class="inicio"><p>Escribí una palabra, o escribí la frase y tocá la palabra que querés cambiar. También podés probar con una de estas:</p><div class="chips">${["alegre","importante","hacer","problema","guita"].map(w => `<button type="button" class="chip" data-ir="${w}">${w}</button>`).join("")}</div></div>`;
+  $("res").innerHTML = `<div class="inicio"><p>Escribí una palabra, o escribí la frase y tocá la palabra que querés cambiar. También podés probar con una de estas:</p><div class="chips">${["alegre","importante","hacer","problema","guita"].map(w => `<button type="button" class="chip" data-ir="${w}">${w}</button>`).join("")}</div><p style="margin-top:20px"><button type="button" class="sec" data-inst hidden>Instalar la app</button></p></div>`;
+  pintaInst();
 }
 
 /* ---------- Frase ---------- */
@@ -316,6 +321,16 @@ $("hoja").addEventListener("click", e => { if(e.target === $("hoja")) cierra(); 
 $("hojaCerrar").onclick = cierra;
 $("hojaAtras").onclick = () => { pila.pop(); pintaHoja(); };
 
+/* ---------- Instalar ---------- */
+let pedidoInst = null;
+const instalada = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedidoInst = e; pintaInst(); });
+addEventListener("appinstalled", () => { pedidoInst = null; pintaInst(); });
+function pintaInst(){ document.querySelectorAll("[data-inst]").forEach(b => { b.hidden = !pedidoInst; }); const s = $("instSin"); if(s) s.hidden = !!pedidoInst; }
+async function instala(){ const p = pedidoInst; if(!p) return; pedidoInst = null; p.prompt(); try{ await p.userChoice; }catch{} pintaInst(); }
+if("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost"))
+  navigator.serviceWorker.register("sw.js?v=" + encodeURIComponent(document.querySelector('meta[name="app-version"]').content)).catch(() => {});
+
 /* ---------- Ajustes ---------- */
 function ajustes(){
   pila = []; turnoHoja++; $("hojaAtras").hidden = true;
@@ -325,11 +340,13 @@ function ajustes(){
     <label for="clave">Clave de rae-api.com <small>(opcional, gratuita, 5.000 por día)</small></label>
     <input id="clave" class="campo" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(lee(K_CLAVE, ""))}">
     <p class="sub">Se pide en <a href="https://rae-api.com" target="_blank" rel="noopener">rae-api.com</a>. Queda guardada solo en este dispositivo y se envía únicamente a ese servicio.</p>
+    ${instalada() ? "" : `<p><button type="button" class="sec" data-inst hidden>Instalar la app</button><span id="instSin" class="sub">Para instalarla: menú ⋮ de Chrome → «Agregar a la pantalla principal» o «Instalar app». En iPhone, Compartir → «Agregar a inicio».</span></p>`}
     <p><button type="button" class="sec" id="vaciar" ${n ? "" : "disabled"}>Borrar palabras guardadas (${n})</button></p>`;
   $("hojaAcc").innerHTML = `<button type="button" class="pri" id="guardar">Guardar</button>`;
   $("guardar").onclick = () => { guarda(K_CLAVE, $("clave").value.trim()); cierra(); };
   $("vaciar").onclick = () => { cache = {}; guarda(K_CACHE, cache); $("vaciar").textContent = "Palabras borradas"; $("vaciar").disabled = true; };
   if(!$("hoja").open) $("hoja").showModal();
+  pintaInst();
 }
 
 /* ---------- Eventos ---------- */
@@ -344,7 +361,7 @@ $("fraseTxt").addEventListener("input", e => { if(e.target.id === "hueco"){ eleg
 $("volverBtn").onclick = () => { elegido.v = elegido.o; pintaFrase(); marcaUsado(); };
 $("copiarFrase").onclick = e => copia(fraseFinal(), e.currentTarget);
 document.addEventListener("click", e => {
-  const b = e.target.closest("[data-chip],[data-w],[data-ir],[data-re],[data-usa],[data-copia],[data-ajustes]"); if(!b) return;
+  const b = e.target.closest("[data-chip],[data-w],[data-ir],[data-re],[data-usa],[data-copia],[data-ajustes],[data-inst]"); if(!b) return;
   const d = b.dataset;
   if(d.chip) abre(formas(d.chip)[0], d.chip);
   else if(d.w) abre(d.w);
@@ -353,6 +370,7 @@ document.addEventListener("click", e => {
   else if(d.ir){ if(b.closest("#hojaCuerpo")){ pila.pop(); abre(d.ir); } else { cierra(); busca(d.ir); scrollTo({top: 0}); } }
   else if(d.re){ if(b.closest("#hojaCuerpo")) pintaHoja(); else busca(d.re); }
   else if("ajustes" in d) ajustes();
+  else if("inst" in d) instala();
 });
 function desdeHash(){ let w = ""; try{ w = limpia(decodeURIComponent(location.hash.slice(1))); }catch{} cierra(); if(w) busca(w, false); else { $("palabra").value = ""; elegido = null; pintaFrase(); inicio(); } }
 addEventListener("popstate", desdeHash);

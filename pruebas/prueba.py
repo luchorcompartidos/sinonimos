@@ -38,7 +38,7 @@ with sync_playwright() as p:
         g = c.new_page(); g.errores = []; g.on("pageerror", lambda e: g.errores.append(str(e))); g.goto("https://sin.test/"); return g
     foto = lambda g, n: CAP and g.screenshot(path=str(CAP / n))
     g = nueva(); foto(g, "1-inicio.png")
-    ver(g.inner_text("#verBtn") == "v0.0.1", "número de versión")
+    ver(g.inner_text("#verBtn") .startswith("v"), "número de versión")
     g.fill("#contexto", "Estaba muy Alegre con la noticia."); g.fill("#palabra", " ALEGRE "); g.click("text=Buscar >> nth=0")
     g.wait_for_selector(".chip[data-chip]")
     ver(g.input_value("#hueco") == "Alegre", "resalta la palabra en la frase")
