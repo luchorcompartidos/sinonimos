@@ -14,8 +14,17 @@ D = {
     locutions=[dict(expression="alegre de cascos", senses=[ac(1, "Expresión de prueba.")])])],
  "contento": [dict(lemma="contento, contenta", senses=[ac(1, "Satisfecho y feliz.", [("feliz", "")])])],
  "feliz": [dict(lemma="feliz", senses=[ac(1, "Que tiene dicha.")])],
+ "casa": [dict(lemma="casa", senses=[ac(1, "Edificio.", [("hogar", "")], cat="sustantivo femenino")])],
+ "hogar": [dict(lemma="hogar", senses=[ac(1, "Lugar.", [("casa", "")], cat="sustantivo masculino")])],
+ "canta": [dict(lemma="canta", senses=[ac(1, "Copla.", cat="sustantivo femenino")])],
+ "cantar": [dict(lemma="cantar", senses=[ac(1, "Hacer música.", [("entonar", "")], cat="verbo intransitivo")])],
+ "entonar": [dict(lemma="entonar", senses=[ac(1, "Dar el tono.", cat="verbo transitivo")])],
  "corriendo": [dict(lemma="correr", senses=[ac(1, "Ir de prisa.", [("trotar", "")], cat="verbo")])],
 }
+def conj(r):
+    P = ["singular_first_person", "singular_second_person", "singular_third_person", "plural_first_person", "plural_second_person", "plural_third_person"]
+    return dict(non_personal=dict(infinitive=r + "ar", gerund=r + "ando", participle=r + "ado"), indicative=dict(present=dict(zip(P, [r + x for x in ("o", "as / %sás" % r, "a", "amos", "áis", "an")]))), subjunctive={}, imperative={})
+CONJ = {"cantar": conj("cant"), "entonar": conj("enton")}
 pedidos = []
 def api(r):
     u = urllib.parse.urlparse(r.request.url); w = urllib.parse.unquote(u.path.split("/")[-1]); pedidos.append((w, u.query))
@@ -23,7 +32,7 @@ def api(r):
     if w == "tope": return r.fulfill(status=429, headers=H, json=dict(ok=False, error="RATE_LIMIT_EXCEEDED", retry_after=40))
     if w == "caida": return r.abort()
     if w not in D: return r.fulfill(status=404, headers=H, json=dict(ok=False, error="NOT_FOUND", suggestions=["alegre"]))
-    r.fulfill(headers=H, json=dict(ok=True, data=dict(word=w, meanings=D[w], suggestions=None)))
+    r.fulfill(headers=H, json=dict(ok=True, data=dict(word=w, meanings=D[w], suggestions=None, **({"conjugations": CONJ[w]} if w in CONJ else {}))))
 ok = 0
 def ver(c, t):
     global ok
@@ -61,6 +70,14 @@ with sync_playwright() as p:
     g.fill("#palabra", "tope"); g.press("#palabra", "Enter"); g.wait_for_selector("text=Se llegó al límite"); foto(g, "5-limite.png")
     g.click("text=Cargar una clave"); g.fill("#clave", "abc"); g.click("#guardar"); g.click("text=Reintentar"); g.wait_for_timeout(200); ver(pedidos[-1] == ("tope", "api_key=abc"), "límite y clave propia")
     g.fill("#palabra", "caida"); g.press("#palabra", "Enter"); g.wait_for_selector("text=no respondió"); ver(True, "servicio caído")
+    g.fill("#contexto", "La casa blanca es muy linda y ella canta."); g.click(".tk >> text=casa"); g.click("#res .chip >> text=hogar"); g.click("[data-usa]")
+    g.wait_for_selector("#ajustes .ajuste"); frase = lambda: g.evaluate("fraseFinal()")
+    ver(frase() == "El hogar blanco es muy lindo y ella canta.", "ajusta artículo y adjetivos"); foto(g, "7-ajustes.png")
+    g.click(".tk >> text=canta"); g.click("#res .chip >> text=cantar"); g.click("#res .chip >> text=entonar"); g.click("text=Usar «entona»"); g.wait_for_selector(".puesto")
+    ver(frase() == "El hogar blanco es muy lindo y ella entona.", "conjuga el verbo y conserva el primer reemplazo"); foto(g, "8-dos-cambios.png")
+    g.click(".ajuste >> text=blanco"); g.wait_for_selector(".tk >> text=blanca"); ver(frase() == "El hogar blanca es muy lindo y ella entona.", "deshace un solo ajuste")
+    g.click("#volverBtn"); g.wait_for_selector("#volverBtn", state="hidden"); ver(frase() == "El hogar blanca es muy lindo y ella canta.", "vuelve a la original solo la palabra elegida")
+    g.click(".puesto >> text=hogar"); g.wait_for_selector("text=Lugar."); g.click("#volverBtn"); g.wait_for_selector("#ajustes", state="hidden"); ver(frase() == "La casa blanca es muy linda y ella canta.", "al volver la palabra, vuelven sus ajustes")
     ver(g.evaluate("document.documentElement.scrollWidth <= innerWidth"), "sin desborde horizontal"); ver(not g.errores, "sin errores de script " + str(g.errores))
     g = nueva(color_scheme="dark"); g.fill("#contexto", "Estaba muy alegre con la noticia."); g.fill("#palabra", "alegre"); g.press("#palabra", "Enter"); g.wait_for_selector(".chip[data-chip]"); foto(g, "6-oscuro.png")
     b.close()
