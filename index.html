@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="v0.0.4">
+<meta name="app-version" content="v0.0.5">
 <meta name="description" content="Buscá sinónimos y reemplazos de una palabra, probalos en tu frase y consultá su definición de la RAE.">
 <meta name="color-scheme" content="light dark">
 <title>Sinónimos</title>
@@ -56,7 +56,7 @@ textarea{width:100%;padding:11px 14px;resize:vertical;min-height:52px;display:bl
 .ajuste{flex:none;border:1px solid var(--linea);background:var(--sup);border-radius:10px;padding:4px 10px;min-height:44px;font-size:.9rem}
 .ajuste b{font-weight:600} .ajuste i{font-style:normal;color:var(--suave);margin-left:4px}
 .avisos{margin:6px 0 0;padding:0;list-style:none;font-size:.88rem;color:var(--suave);max-height:5.5em;overflow:auto}
-.avisos li::before{content:"⚠ "}
+.avisos li::before{content:"• "}
 .hueco{background:var(--marca);color:var(--marca-tinta);border:0;border-radius:4px;padding:1px 6px;font:inherit;line-height:1.35;max-width:100%;field-sizing:content}
 .frase .linea{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
 .frase .linea small{flex:1 1 200px;color:var(--suave)}
@@ -244,6 +244,67 @@ const Gram = (() => {
     return rs.flatMap(r => (/^a/.test(m[2]) || m[2] === "o" ? ["ar"] : ["er", "ir"]).map(t => r + t)).slice(0, 3);
   }
 
+  /* --- Clase de palabra: qué pide la frase en ese lugar y cómo pasar un sinónimo de otra clase --- */
+  const CLASE = {a: "un adjetivo", s: "un sustantivo", v: "un verbo"}, SER = lista("es son era eran fue fueron será serán sería serían sea sean soy sos eres somos fui fuimos ser siendo sido");
+  const ESTAR = lista("está están estaba estaban estuvo estuvieron estará estarán estaría estarían esté estén estoy estás estamos estabas estábamos estuve estuviste estuvimos estar estando estado parece parecen parecía parecían quedó quedaron quedé quedamos quedar siento sentía sentí sentís sentimos siente sienten sintió sintieron sentirse ponerse puso puse");
+  // W = palabras de la frase, S = lo que las separa. "" cuando no es seguro
+  function rolDe(W, S, k, da){
+    if(!da) return "";
+    const w = W.map(min), hay = ["a","s","v"].filter(t => usaComo(da, t)), junto = q => q > 0 && q < w.length && !/[^\s]/.test(S[q]);
+    let q = k - 1, grado = false;
+    while(junto(q + 1) && GRADO.has(w[q])){ if(/^(muy|tan|más|menos|bastante|demasiado|algo|medio|poco)$/.test(w[q])) grado = true; q--; }
+    const ant = junto(q + 1) ? w[q] : "", det = !!ant && fila(ant) >= 0, unica = hay.length === 1 ? hay[0] : "";
+    if(!hay.includes("a") && da.j && participio(da.j, w[k]) && HABER[ant] === undefined) // «enojado» figura como «enojar», pero acá es adjetivo
+      return ESTAR.has(ant) || SER.has(ant) || grado || (q > 0 && ant && !det && !PREP.has(ant) && !FRENO.has(ant) && junto(q) && fila(w[q - 1]) >= 0) ? "p" : "";
+    if(ESTAR.has(ant) && !hay.includes("a")) return "";
+    if(hay.includes("v") && da.j && (SUJ[ant] !== undefined || REFL.includes(ant) || unica === "v") && !det) return casilleros(da.j, w[k]).some(c => c[0] === "inf") && unica !== "v" ? "" : "v";
+    if(hay.includes("a")){
+      if(ESTAR.has(ant) || grado && /^(muy|tan)$/.test(w[k - 1])) return "a";
+      if(SER.has(ant) && unica === "a") return "a";
+      if(unica === "a" && !det && !PREP.has(ant) && ant) return "a";
+      if(unica === "a" && det && junto(k + 1) && !FRENO.has(w[k + 1]) && !COPULA.has(w[k + 1])) return "a";
+      if(q > 0 && ant && !det && !PREP.has(ant) && !FRENO.has(ant) && !COPULA.has(ant) && junto(q) && fila(w[q - 1]) >= 0) return "a";
+    }
+    if(hay.includes("s")){ if(/^(con|sin)$/.test(ant)) return "s"; if(det && (unica === "s" || !junto(k + 1) || PREP.has(w[k + 1]) || COPULA.has(w[k + 1]))) return "s"; }
+    return "";
+  }
+  // Palabras posibles de la misma familia, de la más a la menos probable
+  function familia(base, de, a){
+    const b = sinAc(min(base)), r = [], sale = (re, ...f) => { const m = re.exec(b); if(m) f.forEach(x => r.push(b.slice(0, m.index) + x)); return !!m; };
+    if(a === "a" && de === "s") sale(/cidad$/, "z", "co") || sale(/bilidad$/, "ble") || sale(/idad$/, "", "o", "e") || sale(/eza$/, "e", "o") || sale(/ez$/, "o") || sale(/ncia$/, "nte") || sale(/miento$/, "do") || sale(/ismo$/, "ista") || (/cion$/.test(b) ? r.push(b.slice(0, -4) + "do", b + "ado") : /ura$/.test(b) ? sale(/ura$/, "o", "ado") : /ia$/.test(b) ? sale(/ia$/, "e", "ioso", "o", "") : sale(/[aeo]?$/, "oso", "ado", "ido"));
+    else if(a === "s" && de === "a") sale(/z$/, "cidad") || sale(/ble$/, "bilidad") || sale(/nte$/, "ncia") || sale(/ioso$/, "ia", "io") || sale(/oso$/, "o", "a", "") || sale(/ado$/, "o", "ación", "amiento") || sale(/ido$/, "imiento", "ición") || sale(/[eo]?$/, "eza", "ía", "idad", "ura", "ez");
+    else if(a === "s" && de === "v") sale(/ar(se)?$/, "o", "ación", "amiento", "a") || sale(/[ei]r(se)?$/, "imiento", "ida", "ición");
+    else if(a === "v" && de === "s") sale(/acion$|amiento$/, "ar") || sale(/imiento$/, "er", "ir") || sale(/[aeo]?$/, "ar", "ear", "izar");
+    else if(a === "v" && de === "a") sale(/ado$|oso$/, "ar") || sale(/ido$/, "er", "ir") || sale(/[aeo]?$/, "ar", "izar", "ecer");
+    return [...new Set(r)].filter(x => x.length > 2 && x !== b);
+  }
+  // Si el sinónimo es de otra clase que la que pide la frase, busca su equivalente. -> {rol, de, ops: [base]}
+  async function opciones(W, S, k, b, base, datos){
+    const base0 = base.split(/\s*,\s*/)[0], da = await datos(b) || await datos(min(W[k])), rol0 = rolDe(W, S, k, da), rol = rol0 === "p" ? "a" : rol0, nada = {rol: "", ops: [base]};
+    if(!rol || /\s/.test(base0)) return nada;
+    const db = await datos(min(base0)); if(!db || usaComo(db, rol) || rol0 === "p" && usaComo(db, "v")) return nada;
+    const de = ["v","s","a"].find(t => usaComo(db, t)); if(!de) return nada;
+    if(rol === "a" && de === "v" && db.j){ const p = db.j.par[0]; return {rol, de, ops: [/o$/.test(p) ? p + ", " + femenino(p) : p]}; }
+    const fam = familia(base0, de, rol), lemaA = lemas(da).flat().map(min);
+    // Primero, entre los sinónimos que ya se consultaron: no gasta y es lo más seguro
+    for(const m of da.sig) for(const a of m.s) if(tipo(a.c) === rol) for(const y of a.s) if(fam.includes(sinAc(min(y.w).split(/\s*,\s*/)[0]))) return {rol, de, ops: [y.w]};
+    const hallados = [];
+    for(const f of fam.slice(0, 4)){
+      const d = await datos(f); if(!d) continue;
+      let op = null, ac = [];
+      const m = d.sig.find(m => m.s.some(a => tipo(a.c) === rol) && par(m.l).some(x => sinAc(min(x)) === sinAc(f)));
+      if(m){ op = m.l; ac = m.s.filter(a => tipo(a.c) === rol); }
+      else if(rol === "a" && d.j && d.j.par.includes(f)){ op = f + ", " + femenino(f); ac = d.sig.flatMap(m => m.s); }
+      if(!op) continue;
+      const txt = ac.map(a => min(a.d)).join(" "), pal = min(base0);
+      const p = (ac.some(a => a.s.some(y => lemaA.includes(min(y.w).split(/\s*,\s*/)[0]))) ? 2 : 0) + (txt.includes(pal) ? 1 : 0) - (m && rol === "a" && /(que|de) (causa|produce|ocasiona|infunde|provoca)/.test(txt) ? 2 : 0);
+      hallados.push({op, p});
+    }
+    hallados.sort((x, y) => y.p - x.p);
+    const mejor = hallados.length && hallados[0].p > 0 ? hallados.filter(x => x.p !== 0) : hallados;
+    return {rol, de, ops: mejor.length ? mejor.slice(0, 2).map(x => x.op) : [base]};
+  }
+
   async function calcula(texto, cambios, sinAuto, datos){
     const T = palabras(texto), val = new Map(), avisos = [], N = T.length;
     const W = k => k < 0 || k >= N ? "" : val.has(k) ? val.get(k).v : T[k].o;
@@ -273,6 +334,7 @@ const Gram = (() => {
     function rasgos(k, d, kind){
       const w = L(k), r = {g: null, n: null};
       for(const p of lemas(d)) for(const g of "mf") for(const n of "sp") if(min(flexion(p, g, n)) === w){ if(p[0] !== p[1]) r.g = r.g || g; if(plural(p[0]) !== p[0]) r.n = r.n || n; }
+      const pp = d && d.j && participio(d.j, w); if(pp){ r.g = r.g || pp.g; r.n = r.n || pp.n; }
       if(w === "buen" || w === "mal" || w === "primer" || w === "tercer"){ r.g = "m"; r.n = "s"; } if(w === "gran") r.n = "s";
       const e = entorno(k);
       if(kind === "s" && !r.g){ const gs = new Set(d ? d.sig.flatMap(m => m.s.filter(a => tipo(a.c) === "s").map(a => generoDe(a.c))) : []); if(gs.size === 1 && !gs.has("mf")) r.g = [...gs][0]; }
@@ -340,6 +402,10 @@ const Gram = (() => {
       db = db || null;
       // Clase de palabra: la de la acepción donde figura el sinónimo; si no, una que compartan
       let kind = "";
+      const rol0 = rolDe(T.map((_, q) => W(q)), T.map(t => t.sep), k, da), rol = rol0 !== "p" ? rol0 : usaComo(db, "v") && !m.de ? "v" : "a", cambiada = m.de && min(m.de) !== min(base0);
+      if(rol && (cambiada || usaComo(db, rol))) kind = rol;
+      if(cambiada) avisa(`Ahí va ${CLASE[rol] || "otra clase de palabra"}: «${m.de}» pasó a «${base0}».`);
+      else if(rol && db && !usaComo(db, rol) && !/\s/.test(base0)) avisa(`En ese lugar va ${CLASE[rol]} y «${base0}» no lo es: puede quedar mal.`);
       if(da) for(const x of da.sig) for(const a of x.s) if(!kind && [...a.s, ...a.a].some(y => min(y.w).split(/\s*,\s*/)[0] === min(base0))) kind = tipo(a.c);
       if(!kind) kind = ["v","a","s"].find(t => usaComo(da, t) && usaComo(db, t)) || (/(ar|er|ir|ír)(se)?$/.test(base0) && usaComo(db, "v") ? "v" : ["a","s"].find(t => usaComo(db, t))) || "";
       let v = base0, conc = null, extra = null;
@@ -401,7 +467,7 @@ const Gram = (() => {
         }
       }
       if(m.manual != null) avisos.length = nAv; // corregida a mano: no hace falta avisar
-      val.set(k, {t: "main", v: m.manual ?? mayus(v, T[k].o), base: base0, auto: m.manual == null && min(v) !== min(base0), fijo: m.manual != null});
+      val.set(k, {t: "main", v: m.manual ?? mayus(v, T[k].o), base: m.de || base0, auto: m.manual == null && min(v) !== min(m.de || base0), fijo: m.manual != null});
       if(extra && m.manual == null) pone(...extra);
       if(conc) await concuerda(k, conc.g, conc.n, conc.cambiaN);
     }
@@ -423,7 +489,7 @@ const Gram = (() => {
     return {T, v: val, avisos, auto};
   }
   function arma(texto, T, val){ let o = "", i = 0; T.forEach((t, k) => { const x = val.get(k); if(x && x.v === ""){ i = t.f; return; } o += texto.slice(i, t.i) + (x ? x.v : t.o); i = t.f; }); return o + texto.slice(i); }
-  return {conj, calcula, palabras, esForma, infinitivos, arma, plural, aTonica, tipo, esDet: w => fila(w) >= 0 || PREP.has(min(w))};
+  return {conj, calcula, opciones, palabras, esForma, infinitivos, arma, plural, aTonica, tipo, esDet: w => fila(w) >= 0 || PREP.has(min(w))};
 })();
 </script>
 <script>
@@ -608,23 +674,29 @@ function notaFrase(){
   $("volverBtn").hidden = !c;
   $("fraseNota").textContent = calc.auto.length ? "Ajustes automáticos: tocá uno para deshacerlo." : !elegido ? "Tocá la palabra que querés reemplazar." : c ? "Si hace falta, corregila en la palabra resaltada." : "Elegí un sinónimo para probarlo acá.";
 }
-function usa(base, g){
-  if(!elegido) return; const {k, b} = elegido, c = {i: k, base, b: (cambioDe(k) || {b}).b, g: g || null, manual: null, crudo: false};
+function usa(base, g, de){
+  if(!elegido) return; const {k, b} = elegido, c = {i: k, base, b: (cambioDe(k) || {b}).b, g: g || null, de: de || null, manual: null, crudo: false};
   const p = cambios.findIndex(x => x.i === k); if(p < 0) cambios.push(c); else { cambios[p] = c; sinAuto = new Set(); }
   return recalcula();
 }
-function deshace(k){ const c = cambioDe(k); if(c){ c.crudo = true; c.manual = null; } else { sinAuto.add(k); } recalcula(); }
-function marcaUsado(){ const c = elegido && cambioDe(elegido.k); document.querySelectorAll("#res .chip[data-chip]").forEach(b => b.classList.toggle("on", !!c && formas(b.dataset.chip)[0] === formas(c.base)[0])); }
+function deshace(k){ const c = cambioDe(k); if(c){ c.crudo = true; c.manual = null; if(c.de){ c.base = c.de; c.de = null; } } else { sinAuto.add(k); } recalcula(); }
+function marcaUsado(){ const c = elegido && cambioDe(elegido.k); document.querySelectorAll("#res .chip[data-chip]").forEach(b => b.classList.toggle("on", !!c && formas(b.dataset.chip)[0] === formas(c.de || c.base)[0])); }
 const fraseFinal = () => Gram.arma($("contexto").value, calc.T, calc.v);
-// Cómo quedaría un sinónimo en la palabra elegida, con cada género si no se puede deducir
+// Cómo quedaría un sinónimo en la palabra elegida: en la clase que pide la frase y con cada género si no se puede deducir
 async function comoQueda(base){
-  const {k, b} = elegido, prueba = async g => {
-    const c = {i: k, base, b: (cambioDe(k) || {b}).b, g, manual: null, crudo: false}, p = cambios.findIndex(x => x.i === k);
-    const r = await Gram.calcula($("contexto").value, p < 0 ? [...cambios, c] : cambios.map((x, i) => i === p ? c : x), new Set(), datos);
-    return (r.v.get(k) || {v: base}).v;
-  };
-  const m = await prueba("m"); if(formas(base).length < 2) return [{t: m, g: ""}];
-  const f = await prueba("f"); return m === f ? [{t: m, g: ""}] : [{t: m, g: "m"}, {t: f, g: "f"}];
+  const {k, b} = elegido, bb = (cambioDe(k) || {b}).b, p = cambios.findIndex(x => x.i === k), otros = p < 0 ? cambios : cambios.slice(0, p);
+  const antes = await Gram.calcula($("contexto").value, otros, sinAuto, datos), W = antes.T.map((t, i) => antes.v.has(i) ? antes.v.get(i).v : t.o);
+  const {rol, ops} = await Gram.opciones(W, antes.T.map(t => t.sep), k, bb, base, datos), r = [];
+  for(const op of ops){
+    const de = rol && op !== base ? formas(base)[0] : "", prueba = async g => {
+      const c = {i: k, base: op, b: bb, g, de, manual: null, crudo: false};
+      const x = await Gram.calcula($("contexto").value, p < 0 ? [...cambios, c] : cambios.map((y, i) => i === p ? c : y), new Set(), datos);
+      return (x.v.get(k) || {v: op}).v;
+    };
+    const m = await prueba("m"), f = formas(op).length < 2 ? m : await prueba("f");
+    r.push(...(m === f ? [{t: m, g: "", op, de}] : [{t: m, g: "m", op, de}, {t: f, g: "f", op, de}]));
+  }
+  return r;
 }
 async function copia(t, b){
   let ok = true;
@@ -653,8 +725,8 @@ async function pintaHoja(){
   if(t !== turnoHoja) return;
   $("hojaCuerpo").innerHTML = cuerpo;
   if(!elegido) return;
-  const ops = await comoQueda(o).catch(() => [{t: fs[0], g: ""}]);
-  if(t === turnoHoja && $("usarEsp")) $("usarEsp").outerHTML = ops.map(x => `<button type="button" class="pri" data-usa="${esc(o)}" data-g="${x.g}">Usar «${esc(limpia(x.t))}»</button>`).join("");
+  const ops = await comoQueda(o).catch(() => [{t: fs[0], g: "", op: o, de: ""}]);
+  if(t === turnoHoja && $("usarEsp")) $("usarEsp").outerHTML = ops.map(x => `<button type="button" class="pri" data-usa="${esc(x.op)}" data-g="${x.g}" data-de="${esc(x.de)}">Usar «${esc(limpia(x.t))}»</button>`).join("");
 }
 function cierra(){ turnoHoja++; if($("hoja").open) $("hoja").close(); }
 $("hoja").addEventListener("close", () => { pila = []; });
@@ -709,7 +781,7 @@ document.addEventListener("click", e => {
   const d = b.dataset;
   if(d.chip) abre(formas(d.chip)[0], d.chip);
   else if(d.w) abre(d.w);
-  else if(d.usa){ usa(d.usa, d.g); cierra(); }
+  else if(d.usa){ usa(d.usa, d.g, d.de); cierra(); }
   else if(d.copia) copia(d.copia, b);
   else if(d.ir){ if(b.closest("#hojaCuerpo")){ pila.pop(); abre(d.ir); } else { cierra(); busca(d.ir); scrollTo({top: 0}); } }
   else if(d.re){ if(b.closest("#hojaCuerpo")) pintaHoja(); else busca(d.re); }

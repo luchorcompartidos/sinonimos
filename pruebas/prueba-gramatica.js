@@ -20,11 +20,15 @@ function verbo(inf, s = [], cambia = {}){
   return {...pal(inf, "verbo intransitivo", s), j: Gram.conj(c)};
 }
 const anduve = {pret: Object.fromEntries("anduve,anduviste,anduvo,anduvimos,anduvisteis,anduvieron".split(",").map((f, k) => [P[k], f]))};
+const mas = (d, ...sig) => ({...d, sig: [...d.sig, ...sig.flatMap(x => x.sig)]});
+const con = (d, t) => { d.sig[0].s[0].d = t; return d; };
 const D = {
+  alborozo: pal("alborozo", S.m, ["alegría"]), alborozado: pal("alborozado, alborozada", "adjetivo", ["contento, contenta"]), "júbilo": pal("júbilo", S.m), "jubiloso": con(pal("jubiloso, jubilosa", "adjetivo"), "Lleno de júbilo"), jubilado: pal("jubilado, jubilada", "adjetivo"),
+  enojo: pal("enojo", S.m), enojoso: con(pal("enojoso, enojosa", "adjetivo"), "Que causa enojo"), enojar: con(verbo("enojar"), "Causar enojo"), "alegría": pal("alegría", S.f, ["júbilo"]), mesa: pal("mesa", S.f), noche: pal("noche", S.f), alegrar: verbo("alegrar"), aburrir: verbo("aburrir"),
   casa: pal("casa", S.f, ["hogar", "vivienda", "habitación", "departamento"]), hogar: pal("hogar", S.m, ["casa"]), vivienda: pal("vivienda", S.f), departamento: pal("departamento", S.m), "habitación": pal("habitación", S.f), agua: pal("agua", S.f, ["líquido", "bebida"]), "líquido": pal("líquido", S.m), bebida: pal("bebida", S.f, ["agua"]),
   problema: pal("problema", S.m, ["dificultad", "inconveniente"]), dificultad: pal("dificultad", S.f), profesor: pal("profesor, profesora", S.mf, ["maestro, maestra", "docente"]), maestro: pal("maestro, maestra", S.mf), docente: pal("docente", S.mf), "peón": pal("peón", S.m),
   descanso: pal("descanso", S.m, ["vacaciones"]), vacaciones: pal("vacaciones", S.f, [], ["usado más en plural"]), "conversación": pal("conversación", S.f, ["charla", "diálogo"]), "diálogo": pal("diálogo", S.m), arma: pal("arma", S.f), pistola: pal("pistola", S.f, ["arma"]), historia: pal("historia", S.f, ["cuento"]), cuento: pal("cuento", S.m, ["historia"]),
-  alegre: pal("alegre", "adjetivo", ["contento, contenta", "feliz"]), contento: pal("contento, contenta", "adjetivo"), feliz: pal("feliz", "adjetivo", ["contento, contenta", "bueno, buena"]), bueno: pal("bueno, buena", "adjetivo"), bonito: pal("bonito, bonita", "adjetivo", ["encantador, encantadora", "ideal"]), encantador: pal("encantador, encantadora", "adjetivo"), ideal: pal("ideal", "adjetivo"),
+  alegre: pal("alegre", "adjetivo", ["contento, contenta", "feliz"]), contento: mas(pal("contento, contenta", "adjetivo", ["alegre", "alborozado, alborozada"]), pal("contento, contenta", S.m, ["alborozo", "júbilo", "alegría"])), feliz: pal("feliz", "adjetivo", ["contento, contenta", "bueno, buena"]), bueno: pal("bueno, buena", "adjetivo"), bonito: pal("bonito, bonita", "adjetivo", ["encantador, encantadora", "ideal"]), encantador: pal("encantador, encantadora", "adjetivo"), ideal: pal("ideal", "adjetivo"),
   "frío": pal("frío, fría", "adjetivo"), limpio: pal("limpio, limpia", "adjetivo"), canto: pal("canto", S.m), "niña": pal("niño, niña", S.mf, ["muchacho, muchacha"]), muchacho: pal("muchacho, muchacha", S.mf),
   caminar: verbo("caminar", ["andar", "marcharse"]), andar: verbo("andar", ["caminar"], anduve), marcharse: {...verbo("marchar")}, cantar: verbo("cantar", ["entonar"]), entonar: verbo("entonar"), comer: verbo("comer", ["cenar"]), cenar: verbo("cenar"), recordar: verbo("recordar", ["pensar"]), pensar: verbo("pensar", ["meditar"]), meditar: verbo("meditar"),
 };
@@ -75,6 +79,29 @@ async function es(frase, cambios, espera, aviso){
   await es("Quiero comer", [["comer", "cenar"]], "Quiero cenar", "");
   await es("Yo recuerdo", [["recuerdo", "pensar", {b: "recordar"}]], "Yo pensar", "No pude");
   await es("Pienso pensar en vos", [["pensar", "meditar"]], "Pienso meditar en vos", "preposición «en»");
+  // Clase de palabra: [palabra, sinónimo elegido, opciones que se ofrecen]
+  const clase = async (frase, w, base, espera, quedan) => {
+    const T = Gram.palabras(frase), k = T.findIndex(t => t.o === w), o = await Gram.opciones(T.map(t => t.o), T.map(t => t.sep), k, w, base, busca), da = o.ops.join(" | ");
+    da === espera ? ok++ : (mal++, console.log("FALLÓ clase", frase, base, "\n  da", da, "\n  espera", espera));
+    if(quedan) await es(frase, [[w, o.ops[0], {de: base}]], quedan, "pasó a");
+  };
+  const F = "El no estaba contento por lo que podía llegar a suceder";
+  await clase(F, "contento", "alborozo", "alborozado, alborozada", "El no estaba alborozado por lo que podía llegar a suceder");
+  await clase("Ellas estaban muy contentas", "contentas", "alborozo", "alborozado, alborozada", "Ellas estaban muy alborozadas");
+  await clase(F, "contento", "júbilo", "jubiloso, jubilosa", "El no estaba jubiloso por lo que podía llegar a suceder");
+  await clase(F, "contento", "enojo", "enojado, enojada | enojoso, enojosa");
+  await clase(F, "contento", "alegría", "alegre");
+  await clase(F, "contento", "aburrir", "aburrido, aburrida");
+  await clase(F, "contento", "feliz", "feliz");
+  await clase("Ella estaba enojada", "enojada", "júbilo", "jubiloso, jubilosa", "Ella estaba jubilosa");
+  await es("Ella estaba enojada", [["enojada", "aburrir"]], "Ella estaba aburrida", "");
+  await es("Ella estaba enojada", [["enojada", "contento, contenta"]], "Ella estaba contenta", "");
+  await es("Ella había caminado", [["caminado", "andar"]], "Ella había andado", "");
+  await clase("Lo dijo con contento", "contento", "alborozo", "alborozo");
+  await clase("Su alegría es grande", "alegría", "alborozado, alborozada", "alborozo");
+  await clase("La casa es grande", "casa", "hogar", "hogar");
+  await clase("Ella caminaba", "caminaba", "andar", "andar");
+  await es(F, [["contento", "mesa"]], "El no estaba mesa por lo que podía llegar a suceder", "va un adjetivo");
   // Sonido
   await es("charla y conversación", [["conversación", "historia"]], "charla e historia", "");
   await es("charla e historia", [["historia", "cuento"]], "charla y cuento", "");

@@ -12,7 +12,9 @@ D = {
     ac(1, "Que siente contento.", [("contento, contenta", ""), ("jovial", ""), ("chocho, chocha", "usado en América"), ("pipa", "coloquial, despectivo, etc.")], ["triste"], ej=["Un chico alegre."]),
     ac(2, "Que tiene colores vivos.", [("vistoso, vistosa", "")]), ac(3, "Sin <b>sinónimos</b>.", cat="adjetivo", uso=["poco usado"])],
     locutions=[dict(expression="alegre de cascos", senses=[ac(1, "Expresión de prueba.")])])],
- "contento": [dict(lemma="contento, contenta", senses=[ac(1, "Satisfecho y feliz.", [("feliz", "")])])],
+ "contento": [dict(lemma="contento, contenta", senses=[ac(1, "Satisfecho y feliz.", [("feliz", ""), ("alborozado, alborozada", "")]), ac(2, "Dicha.", [("alborozo", "")], cat="sustantivo masculino")])],
+ "alborozo": [dict(lemma="alborozo", senses=[ac(1, "Gran dicha.", cat="sustantivo masculino")])],
+ "alborozado": [dict(lemma="alborozado, alborozada", senses=[ac(1, "Con dicha.")])],
  "feliz": [dict(lemma="feliz", senses=[ac(1, "Que tiene dicha.")])],
  "casa": [dict(lemma="casa", senses=[ac(1, "Edificio.", [("hogar", "")], cat="sustantivo femenino")])],
  "hogar": [dict(lemma="hogar", senses=[ac(1, "Lugar.", [("casa", "")], cat="sustantivo masculino")])],
@@ -78,6 +80,9 @@ with sync_playwright() as p:
     g.click(".ajuste >> text=blanco"); g.wait_for_selector(".tk >> text=blanca"); ver(frase() == "El hogar blanca es muy lindo y ella entona.", "deshace un solo ajuste")
     g.click("#volverBtn"); g.wait_for_selector("#volverBtn", state="hidden"); ver(frase() == "El hogar blanca es muy lindo y ella canta.", "vuelve a la original solo la palabra elegida")
     g.click(".puesto >> text=hogar"); g.wait_for_selector("text=Lugar."); g.click("#volverBtn"); g.wait_for_selector("#ajustes", state="hidden"); ver(frase() == "La casa blanca es muy linda y ella canta.", "al volver la palabra, vuelven sus ajustes")
+    g.fill("#contexto", "El no estaba contento por lo que podía llegar a suceder"); g.click(".tk >> text=contento"); g.click("#res .chip >> text=alborozo"); g.click("text=Usar «alborozado»"); g.wait_for_selector(".ajuste")
+    ver(frase() == "El no estaba alborozado por lo que podía llegar a suceder" and "pasó a" in g.inner_text("#avisos"), "cambia la clase de palabra"); foto(g, "9-clase.png")
+    ver(g.locator("#res .chip.on").inner_text() == "alborozo", "marca el sinónimo elegido"); g.click(".ajuste"); g.wait_for_selector("#ajustes", state="hidden"); ver("alborozo por" in frase(), "se puede deshacer el cambio de clase")
     ver(g.evaluate("document.documentElement.scrollWidth <= innerWidth"), "sin desborde horizontal"); ver(not g.errores, "sin errores de script " + str(g.errores))
     g = nueva(color_scheme="dark"); g.fill("#contexto", "Estaba muy alegre con la noticia."); g.fill("#palabra", "alegre"); g.press("#palabra", "Enter"); g.wait_for_selector(".chip[data-chip]"); foto(g, "6-oscuro.png")
     b.close()
