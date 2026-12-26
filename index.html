@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="v0.0.3">
+<meta name="app-version" content="v0.0.4">
 <meta name="description" content="Buscá sinónimos y reemplazos de una palabra, probalos en tu frase y consultá su definición de la RAE.">
 <meta name="color-scheme" content="light dark">
 <title>Sinónimos</title>
@@ -429,7 +429,7 @@ const Gram = (() => {
 <script>
 "use strict";
 const API = "https://rae-api.com/api/words/";
-const K_CLAVE = "sin_clave", K_CACHE = "sin_cache_v2", K_FRASE = "sin_frase";
+const K_CLAVE = "sin_clave", K_CACHE = "sin_cache_v3", K_FRASE = "sin_frase";
 const MAX_CACHE = 200, DIAS = 30;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -442,7 +442,7 @@ const guarda = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); ret
 /* ---------- Fuente ---------- */
 // Se guardan solo las palabras ya consultadas (200 como máximo, 30 días), para no gastar consultas repetidas.
 let cache = lee(K_CACHE, {});
-try { localStorage.removeItem("sin_cache_v1"); } catch {} // formato anterior, sin conjugaciones
+try { ["sin_cache_v1", "sin_cache_v2"].forEach(k => localStorage.removeItem(k)); } catch {} // formatos anteriores, sin conjugaciones
 const enCurso = new Map(), noEstan = new Map(); // noEstan: para no gastar otra consulta en la misma sesión
 function deCache(w){ const c = cache[w]; return c && Date.now() - c.t < DIAS * 864e5 ? c.d : null; }
 function aCache(w, d){
@@ -490,7 +490,7 @@ const CAT = {noun:"sustantivo", verb:"verbo", adjective:"adjetivo", adverb:"adve
 function ordena(d, w){
   const sig = (d.meanings || []).map(m => ({ l: m.lemma || d.word || w, o: (m.origin && m.origin.raw) || "", s: (m.senses || []).map(acepcion),
     x: (m.locutions || []).map(l => ({t: l.expression || "", s: (l.senses || []).map(acepcion)})).filter(l => l.t) })).filter(m => m.s.length || m.x.length);
-  return {w: d.word || w, sig, j: Gram.conj(d.conjugations)};
+  return {w: d.word || w, sig, j: Gram.conj((d.meanings || []).map(m => m.conjugations).find(c => c && c.non_personal))};
 }
 
 /* ---------- Piezas de pantalla ---------- */
@@ -555,7 +555,7 @@ function pintaRes(d, w){
 // «Ella canta»: el diccionario devuelve el sustantivo «canta»; se ofrece buscar el verbo
 function ofreceVerbo(d, w){
   if(d.j || !elegido || elegido.k < 1 || limpia(valor(elegido.k)) !== w || Gram.esDet(valor(elegido.k - 1))) return "";
-  if(d.sig.some(m => m.s.some(a => Gram.tipo(a.c) === "a"))) return "";
+  if(d.sig.some(m => m.s.some(a => /^[av]$/.test(Gram.tipo(a.c))))) return "";
   const l = Gram.infinitivos(w); if(!l.length) return "";
   return `<div class="aviso"><p><b>¿En tu frase es un verbo?</b> Buscalo por su infinitivo para que quede conjugado:</p><div class="chips">${l.map(x => `<button type="button" class="chip" data-ir="${esc(x)}">${esc(x)}</button>`).join("")}</div></div>`;
 }

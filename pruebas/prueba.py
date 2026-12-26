@@ -32,7 +32,7 @@ def api(r):
     if w == "tope": return r.fulfill(status=429, headers=H, json=dict(ok=False, error="RATE_LIMIT_EXCEEDED", retry_after=40))
     if w == "caida": return r.abort()
     if w not in D: return r.fulfill(status=404, headers=H, json=dict(ok=False, error="NOT_FOUND", suggestions=["alegre"]))
-    r.fulfill(headers=H, json=dict(ok=True, data=dict(word=w, meanings=D[w], suggestions=None, **({"conjugations": CONJ[w]} if w in CONJ else {}))))
+    r.fulfill(headers=H, json=dict(ok=True, data=dict(word=w, meanings=[{**m, **({"conjugations": CONJ[w]} if w in CONJ else {})} for m in D[w]], suggestions=None)))
 ok = 0
 def ver(c, t):
     global ok
